@@ -1,0 +1,1565 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dragon Interactif - Léviathan Élémentaire</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #04060b;
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            cursor: none;
+        }
+
+        .font-epic {
+            font-family: 'Cinzel', serif;
+        }
+
+        .glass-panel {
+            background: rgba(10, 15, 28, 0.55);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+        }
+
+        .btn-action {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .btn-action:active {
+            transform: scale(0.94);
+        }
+    </style>
+</head>
+<body class="relative text-slate-200">
+
+    <!-- Canvas principal plein écran -->
+    <canvas id="dragonCanvas"></canvas>
+
+    <!-- Interface HUD minimaliste et rétractable -->
+    <div class="fixed inset-0 pointer-events-none flex flex-col justify-between p-4 sm:p-6 z-10">
+        
+        <!-- Barre supérieure -->
+        <header class="flex flex-wrap items-start justify-between gap-4">
+            <div class="pointer-events-auto flex items-center gap-3">
+                <div>
+                    <h1 id="dragonTitle" class="font-epic text-xl sm:text-3xl font-extrabold tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-orange-400 to-red-500 drop-shadow">
+                        LÉVIATHAN INFERNAL
+                    </h1>
+                    <div class="flex items-center gap-3 mt-1 text-xs text-slate-400">
+                        <span id="statusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-900/70 border border-white/10 text-amber-300 font-medium">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+                            Vol majestueux
+                        </span>
+                        <span id="preyCounter" class="hidden sm:inline-flex items-center gap-1 text-slate-300">
+                            Proies absorbées : <strong id="scoreVal" class="text-white">0</strong>
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Contrôles et sélecteur d'éléments -->
+            <div class="pointer-events-auto flex flex-col items-end gap-2">
+                <div class="glass-panel rounded-full px-3 py-1.5 flex items-center gap-2">
+                    <!-- 5 Éléments -->
+                    <button data-theme="infernal" title="Dragon Infernal (Feu)" class="theme-btn w-6 h-6 rounded-full bg-gradient-to-tr from-red-800 via-orange-500 to-amber-300 ring-2 ring-white scale-110 transition-all"></button>
+                    <button data-theme="frost" title="Dragon de Givre (Glace)" class="theme-btn w-6 h-6 rounded-full bg-gradient-to-tr from-blue-900 via-sky-500 to-cyan-200 opacity-70 hover:opacity-100 transition-all"></button>
+                    <button data-theme="storm" title="Dragon des Tempêtes (Foudre)" class="theme-btn w-6 h-6 rounded-full bg-gradient-to-tr from-indigo-950 via-violet-500 to-yellow-200 opacity-70 hover:opacity-100 transition-all"></button>
+                    <button data-theme="emerald" title="Dragon d'Émeraude (Venin)" class="theme-btn w-6 h-6 rounded-full bg-gradient-to-tr from-emerald-950 via-emerald-500 to-lime-300 opacity-70 hover:opacity-100 transition-all"></button>
+                    <button data-theme="celestial" title="Dragon Céleste (Plasma)" class="theme-btn w-6 h-6 rounded-full bg-gradient-to-tr from-fuchsia-950 via-pink-500 to-cyan-300 opacity-70 hover:opacity-100 transition-all"></button>
+                    
+                    <div class="h-4 w-px bg-white/15 mx-1"></div>
+                    
+                    <!-- Bouton masquer/afficher le panneau d'actions -->
+                    <button id="toggleHudBtn" title="Afficher/Masquer les commandes" class="text-xs text-slate-300 hover:text-white px-2 py-0.5 rounded-full hover:bg-white/10 transition">
+                        Commandes
+                    </button>
+                </div>
+
+                <!-- Panneau d'actions et raccourcis rétractable -->
+                <div id="controlsPanel" class="glass-panel rounded-2xl p-3.5 w-72 sm:w-80 text-xs space-y-3 transition-all duration-300">
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btnRoar" class="btn-action flex items-center justify-center gap-1.5 bg-white/10 hover:bg-white/20 text-white font-medium py-2 px-3 rounded-xl border border-white/10">
+                            <span>Rugir</span>
+                            <kbd class="text-[10px] px-1.5 py-0.5 rounded bg-black/40 text-slate-300">R</kbd>
+                        </button>
+                        <button id="btnDash" class="btn-action flex items-center justify-center gap-1.5 bg-white/10 hover:bg-white/20 text-white font-medium py-2 px-3 rounded-xl border border-white/10">
+                            <span>Accélérer</span>
+                            <kbd class="text-[10px] px-1.5 py-0.5 rounded bg-black/40 text-slate-300">Espace</kbd>
+                        </button>
+                        <button id="btnSpawnPrey" class="btn-action flex items-center justify-center gap-1.5 bg-white/10 hover:bg-white/20 text-white font-medium py-2 px-3 rounded-xl border border-white/10">
+                            <span>Lâcher proies</span>
+                            <kbd class="text-[10px] px-1.5 py-0.5 rounded bg-black/40 text-slate-300">Clic D</kbd>
+                        </button>
+                        <button id="btnAutoHunt" class="btn-action flex items-center justify-center gap-1.5 bg-white/10 hover:bg-white/20 text-slate-300 font-medium py-2 px-3 rounded-xl border border-white/10">
+                            <span id="autoHuntDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                            <span>Chasse auto</span>
+                        </button>
+                    </div>
+
+                    <div class="border-t border-white/10 pt-2.5 text-[11px] text-slate-400 space-y-1">
+                        <div class="flex justify-between"><span>Guider le dragon :</span><span class="text-slate-200">Curseur / Toucher</span></div>
+                        <div class="flex justify-between"><span>Souffle élémentaire :</span><span class="text-slate-200">Maintenir Clic Gauche</span></div>
+                        <div class="flex justify-between"><span>Tonneau supersonique :</span><span class="text-slate-200">Double-clic / Espace</span></div>
+                        <div class="flex justify-between"><span>Invoquer des lanternes :</span><span class="text-slate-200">Clic Droit</span></div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Pied de page discret -->
+        <footer class="flex justify-between items-end text-[11px] text-slate-500">
+            <div class="hidden sm:block">
+                Anatomie procédurale • Cinématique inverse 54 vertèbres • Éclairage dynamique
+            </div>
+            <div class="sm:hidden text-slate-400">
+                Proies : <strong id="scoreValMobile" class="text-white">0</strong>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        /**
+         * MOTEUR DE RENDU & PHYSIQUE DU DRAGON LÉVIATHAN
+         * - Cinématique inverse multi-segments avec inertie, roulis (banking) et ondulation aérodynamique
+         * - Rendu 3D simulé : ombrage directionnel, écailles superposées, membranes translucides, ombre portée au sol
+         * - Capacités : Souffle continu avec impact lumineux, Tonneau supersonique (Dash), Rugissement (Onde + Screen Shake),
+         *   Système de proies célestes avec mode Chasse autonome.
+         */
+
+        const canvas = document.getElementById('dragonCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Éléments DOM
+        const dragonTitle = document.getElementById('dragonTitle');
+        const statusBadge = document.getElementById('statusBadge');
+        const scoreVal = document.getElementById('scoreVal');
+        const scoreValMobile = document.getElementById('scoreValMobile');
+        const controlsPanel = document.getElementById('controlsPanel');
+        const toggleHudBtn = document.getElementById('toggleHudBtn');
+        const btnAutoHunt = document.getElementById('btnAutoHunt');
+        const autoHuntDot = document.getElementById('autoHuntDot');
+
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+
+        // Configuration des 5 éléments
+        const ELEMENTS = {
+            infernal: {
+                id: 'infernal',
+                title: 'LÉVIATHAN INFERNAL',
+                titleGradient: 'from-amber-200 via-orange-400 to-red-500',
+                breathName: 'Souffle Magmatique',
+                skyTop: '#05060c',
+                skyMid: '#140c18',
+                skyBottom: '#291216',
+                mountainFar: '#120b14',
+                mountainNear: '#09060c',
+                scaleDark: '#191514',
+                scaleMid: '#7f1d1d',
+                scaleLight: '#dc2626',
+                scaleHighlight: '#f97316',
+                belly: '#fbbf24',
+                wingMembrane: 'rgba(185, 28, 28, 0.62)',
+                wingInner: 'rgba(249, 115, 22, 0.35)',
+                wingBone: '#fdba74',
+                eye: '#fef08a',
+                core: '#ffffff',
+                mid: '#fbbf24',
+                outer: '#ea580c',
+                glow: 'rgba(249, 115, 22, 0.35)'
+            },
+            frost: {
+                id: 'frost',
+                title: 'DRAGON DES GLACES',
+                titleGradient: 'from-white via-cyan-200 to-blue-500',
+                breathName: 'Blizzard Absolu',
+                skyTop: '#030711',
+                skyMid: '#09192f',
+                skyBottom: '#102c46',
+                mountainFar: '#0b1e36',
+                mountainNear: '#061121',
+                scaleDark: '#0f172a',
+                scaleMid: '#1d4ed8',
+                scaleLight: '#0284c7',
+                scaleHighlight: '#7dd3fc',
+                belly: '#e0f2fe',
+                wingMembrane: 'rgba(14, 165, 233, 0.5)',
+                wingInner: 'rgba(186, 230, 253, 0.35)',
+                wingBone: '#bae6fd',
+                eye: '#ffffff',
+                core: '#ffffff',
+                mid: '#7dd3fc',
+                outer: '#0284c7',
+                glow: 'rgba(56, 189, 248, 0.35)'
+            },
+            storm: {
+                id: 'storm',
+                title: 'SEIGNEUR DES TEMPÊTES',
+                titleGradient: 'from-yellow-200 via-violet-300 to-indigo-500',
+                breathName: 'Foudre Céleste',
+                skyTop: '#04040c',
+                skyMid: '#110f29',
+                skyBottom: '#1e1942',
+                mountainFar: '#13102e',
+                mountainNear: '#080717',
+                scaleDark: '#0f0e1c',
+                scaleMid: '#3730a3',
+                scaleLight: '#6366f1',
+                scaleHighlight: '#c4b5fd',
+                belly: '#fef08a',
+                wingMembrane: 'rgba(79, 70, 229, 0.52)',
+                wingInner: 'rgba(253, 224, 71, 0.25)',
+                wingBone: '#fde047',
+                eye: '#fef08a',
+                core: '#ffffff',
+                mid: '#fef08a',
+                outer: '#6366f1',
+                glow: 'rgba(129, 140, 248, 0.4)'
+            },
+            emerald: {
+                id: 'emerald',
+                title: 'WYVERNE D’ÉMERAUDE',
+                titleGradient: 'from-lime-200 via-emerald-400 to-teal-600',
+                breathName: 'Brume Corrosive',
+                skyTop: '#030907',
+                skyMid: '#081c15',
+                skyBottom: '#113024',
+                mountainFar: '#0b2219',
+                mountainNear: '#05120d',
+                scaleDark: '#051711',
+                scaleMid: '#065f46',
+                scaleLight: '#10b981',
+                scaleHighlight: '#a3e635',
+                belly: '#d9f99d',
+                wingMembrane: 'rgba(5, 150, 105, 0.55)',
+                wingInner: 'rgba(163, 230, 53, 0.3)',
+                wingBone: '#bef264',
+                eye: '#fef08a',
+                core: '#f7fee7',
+                mid: '#a3e635',
+                outer: '#059669',
+                glow: 'rgba(52, 211, 153, 0.35)'
+            },
+            celestial: {
+                id: 'celestial',
+                title: 'DRAGON ASTRAL',
+                titleGradient: 'from-cyan-200 via-fuchsia-400 to-purple-600',
+                breathName: 'Plasma Stellaire',
+                skyTop: '#05020a',
+                skyMid: '#150826',
+                skyBottom: '#260e40',
+                mountainFar: '#190a2b',
+                mountainNear: '#0a0412',
+                scaleDark: '#120721',
+                scaleMid: '#6b21a8',
+                scaleLight: '#c026d3',
+                scaleHighlight: '#38bdf8',
+                belly: '#f5d0fe',
+                wingMembrane: 'rgba(162, 28, 175, 0.52)',
+                wingInner: 'rgba(56, 189, 248, 0.32)',
+                wingBone: '#67e8f9',
+                eye: '#22d3ee',
+                core: '#ffffff',
+                mid: '#f0abfc',
+                outer: '#7e22ce',
+                glow: 'rgba(217, 70, 239, 0.4)'
+            }
+        };
+
+        let currentElement = ELEMENTS.infernal;
+
+        // État des contrôles et interactions
+        const state = {
+            pointerX: width * 0.5,
+            pointerY: height * 0.45,
+            targetX: width * 0.5,
+            targetY: height * 0.45,
+            isBreathing: false,
+            pointerActive: false,
+            autoHunt: false,
+            score: 0,
+            shakeTime: 0,
+            shakeIntensity: 0,
+            hudVisible: true
+        };
+
+        // Listes d'entités dynamiques
+        let stars = [];
+        let ambientParticles = [];
+        let breathParticles = [];
+        let lightningBolts = [];
+        let shockwaves = [];
+        let preys = [];
+        let mountainFarPoints = [];
+        let mountainNearPoints = [];
+
+        /**
+         * Initialisation et redimensionnement du décor
+         */
+        function resize() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+            generateLandscape();
+            initStars();
+        }
+
+        function generateLandscape() {
+            mountainFarPoints = [];
+            mountainNearPoints = [];
+            const segments = 24;
+            for (let i = 0; i <= segments; i++) {
+                const x = (width / segments) * i;
+                const farH = height * 0.76 - (Math.sin(i * 0.7) * 45 + Math.cos(i * 1.9) * 30 + (i % 3 === 0 ? 35 : 0));
+                const nearH = height * 0.86 - (Math.cos(i * 0.9) * 35 + Math.sin(i * 2.3) * 25);
+                mountainFarPoints.push({ x, y: farH });
+                mountainNearPoints.push({ x, y: nearH });
+            }
+        }
+
+        function initStars() {
+            stars = [];
+            const count = Math.floor((width * height) / 7500);
+            for (let i = 0; i < count; i++) {
+                stars.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height * 0.85,
+                    r: Math.random() * 1.5 + 0.3,
+                    alpha: Math.random() * 0.8 + 0.15,
+                    speed: Math.random() * 0.02 + 0.005,
+                    phase: Math.random() * Math.PI * 2
+                });
+            }
+        }
+
+        function initAmbientParticles() {
+            ambientParticles = [];
+            for (let i = 0; i < 55; i++) {
+                ambientParticles.push(spawnAmbientParticle(true));
+            }
+        }
+
+        function spawnAmbientParticle(randomY = false) {
+            return {
+                x: Math.random() * width,
+                y: randomY ? Math.random() * height : height + 15,
+                size: Math.random() * 2.5 + 0.8,
+                vx: (Math.random() - 0.5) * 0.6,
+                vy: -(Math.random() * 0.9 + 0.25),
+                phase: Math.random() * Math.PI * 2,
+                alpha: Math.random() * 0.65 + 0.2
+            };
+        }
+
+        /**
+         * Système de Proies Célestes (Lanternes d'énergie)
+         */
+        function spawnPrey(x, y) {
+            preys.push({
+                x: x ?? (Math.random() * (width - 160) + 80),
+                y: y ?? (Math.random() * (height - 220) + 100),
+                vx: (Math.random() - 0.5) * 1.5,
+                vy: (Math.random() - 0.5) * 1.5,
+                radius: 12,
+                phase: Math.random() * Math.PI * 2,
+                hp: 100
+            });
+        }
+
+        /**
+         * CLASSE PRINCIPALE DU DRAGON (54 VERTÈBRES + ANATOMIE DÉTAILLÉE)
+         */
+        class LeviathanDragon {
+            constructor() {
+                this.numSegments = 54;
+                this.baseSpacing = 11.5;
+                this.segments = [];
+                this.time = 0;
+                this.wingPhase = 0;
+                this.jawOpen = 0;
+                this.roarTimer = 0;
+                this.dashTimer = 0;
+                this.rollAngle = 0; // Inclinaison latérale dans les virages et tonneaux
+                this.currentSpeed = 0;
+
+                const startX = width * 0.5;
+                const startY = height * 0.45;
+
+                for (let i = 0; i < this.numSegments; i++) {
+                    let r = 3;
+                    if (i === 0) r = 17; // Crâne
+                    else if (i < 8) r = 11 + i * 0.7; // Cou musclé
+                    else if (i < 16) r = 20 - (i - 8) * 0.45; // Cage thoracique massive
+                    else if (i < 24) r = 16.4 - (i - 16) * 0.5; // Abdomen
+                    else {
+                        // Queue longue et effilée
+                        const t = (i - 24) / (this.numSegments - 24);
+                        r = Math.max(1.4, 12.4 * Math.pow(1 - t, 1.35));
+                    }
+
+                    this.segments.push({
+                        x: startX - i * this.baseSpacing,
+                        y: startY,
+                        angle: 0,
+                        radius: r
+                    });
+                }
+            }
+
+            /**
+             * Déclenche une accélération supersonique avec tonneau
+             */
+            triggerDash() {
+                if (this.dashTimer > 0.2) return;
+                this.dashTimer = 0.65;
+                const head = this.segments[0];
+                shockwaves.push({
+                    x: head.x,
+                    y: head.y,
+                    radius: 15,
+                    maxRadius: 190,
+                    alpha: 0.9,
+                    lineWidth: 5
+                });
+                updateStatus('Accélération supersonique !', true);
+            }
+
+            /**
+             * Déclenche un rugissement sismique qui repousse les particules et fait vibrer l'écran
+             */
+            triggerRoar() {
+                this.roarTimer = 0.85;
+                state.shakeTime = 0.55;
+                state.shakeIntensity = 9;
+                const head = this.segments[0];
+
+                // Triple onde de choc acoustique
+                for (let k = 0; k < 3; k++) {
+                    shockwaves.push({
+                        x: head.x + Math.cos(head.angle) * 28,
+                        y: head.y + Math.sin(head.angle) * 28,
+                        radius: 10 + k * 18,
+                        maxRadius: 340 - k * 30,
+                        alpha: 0.95 - k * 0.2,
+                        lineWidth: 4 - k
+                    });
+                }
+
+                // Repousse les particules et proies proches
+                preys.forEach(p => {
+                    const dx = p.x - head.x;
+                    const dy = p.y - head.y;
+                    const d = Math.hypot(dx, dy);
+                    if (d < 320 && d > 1) {
+                        p.vx += (dx / d) * 14;
+                        p.vy += (dy / d) * 14;
+                    }
+                });
+
+                updateStatus('Rugissement sismique !', true);
+            }
+
+            update(dt) {
+                this.time += dt;
+                const head = this.segments[0];
+
+                // Détermination de la cible (Chasse autonome, Curseur, ou Patrouille autonome)
+                let destX = state.targetX;
+                let destY = state.targetY;
+
+                if (state.autoHunt && preys.length > 0) {
+                    // Trouver la proie la plus proche
+                    let closest = preys[0];
+                    let minDist = Infinity;
+                    for (const p of preys) {
+                        const d = Math.hypot(p.x - head.x, p.y - head.y);
+                        if (d < minDist) {
+                            minDist = d;
+                            closest = p;
+                        }
+                    }
+                    destX = closest.x;
+                    destY = closest.y;
+                    // Crache brièvement si aligné avec la proie à moyenne distance
+                    if (minDist < 220 && minDist > 75) {
+                        this.emitBreath(0.5);
+                    }
+                } else if (!state.pointerActive) {
+                    // Vol autonome en courbe de Lissajous majestueuse
+                    destX = width * 0.5 + Math.cos(this.time * 0.55) * (width * 0.34);
+                    destY = height * 0.44 + Math.sin(this.time * 1.1) * (height * 0.24);
+                }
+
+                const dx = destX - head.x;
+                const dy = destY - head.y;
+                const dist = Math.hypot(dx, dy);
+
+                // Gestion des timers d'action
+                if (this.dashTimer > 0) this.dashTimer -= dt;
+                if (this.roarTimer > 0) this.roarTimer -= dt;
+
+                // Calcul de la vitesse selon l'état
+                let baseSpeed = Math.min(dist * 0.08, 15.5);
+                if (this.dashTimer > 0) baseSpeed = 28;
+                else if (this.roarTimer > 0.3) baseSpeed *= 0.35; // Ralentit en cabrant la tête
+
+                this.currentSpeed += (baseSpeed - this.currentSpeed) * 0.15;
+
+                // Calcul de l'angle cible et du roulis (banking)
+                const desiredAngle = Math.atan2(dy, dx);
+                let angleDiff = desiredAngle - head.angle;
+                while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+                while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+
+                // Roulis réaliste dans les virages + tonneau complet pendant le Dash
+                const targetRoll = this.dashTimer > 0
+                    ? Math.sin((0.65 - this.dashTimer) * Math.PI * 3.1) * 1.1
+                    : Math.max(-0.55, Math.min(0.55, angleDiff * 1.6));
+                this.rollAngle += (targetRoll - this.rollAngle) * 0.14;
+
+                if (dist > 5 || this.dashTimer > 0) {
+                    const turnRate = this.dashTimer > 0 ? 0.08 : 0.12;
+                    const swimSway = Math.sin(this.time * 4.2) * 0.035;
+                    head.angle += angleDiff * turnRate + swimSway;
+                    head.x += Math.cos(head.angle) * this.currentSpeed;
+                    head.y += Math.sin(head.angle) * this.currentSpeed;
+                } else {
+                    // Vol stationnaire (sur place)
+                    head.y += Math.sin(this.time * 3.2) * 0.55;
+                }
+
+                // Cycle aérodynamique des ailes : battements rapides en montée/stationnaire, vol plané à haute vitesse
+                const isGliding = this.currentSpeed > 13 && this.dashTimer <= 0 && Math.sin(this.time * 1.5) > 0.2;
+                const flapFreq = isGliding ? 1.2 : (state.isBreathing || this.roarTimer > 0 ? 8.5 : 4.5 + this.currentSpeed * 0.22);
+                this.wingPhase += flapFreq * dt;
+
+                // Ouverture de la mâchoire (Souffle ou Rugissement)
+                const targetJaw = (state.isBreathing || this.roarTimer > 0) ? 1 : 0;
+                this.jawOpen += (targetJaw - this.jawOpen) * 0.22;
+
+                // Résolution de la cinématique inverse sur les 54 vertèbres
+                for (let i = 1; i < this.numSegments; i++) {
+                    const prev = this.segments[i - 1];
+                    const curr = this.segments[i];
+
+                    const sdx = prev.x - curr.x;
+                    const sdy = prev.y - curr.y;
+                    let segAngle = Math.atan2(sdy, sdx);
+
+                    // Ondulation musculeuse propagée de la nuque jusqu'au bout de la queue
+                    const waveFactor = Math.pow(i / this.numSegments, 1.15) * 0.055;
+                    segAngle += Math.sin(this.time * 5.2 - i * 0.28) * waveFactor;
+
+                    curr.angle = segAngle;
+                    curr.x = prev.x - Math.cos(segAngle) * this.baseSpacing;
+                    curr.y = prev.y - Math.sin(segAngle) * this.baseSpacing;
+                }
+
+                // Émission continue du souffle élémentaire si activé
+                if (state.isBreathing) {
+                    this.emitBreath(1.0);
+                }
+
+                // Traînée supersonique pendant le Dash
+                if (this.dashTimer > 0) {
+                    for (let k = 0; k < 3; k++) {
+                        breathParticles.push({
+                            x: head.x + (Math.random() - 0.5) * 20,
+                            y: head.y + (Math.random() - 0.5) * 20,
+                            vx: -Math.cos(head.angle) * (Math.random() * 4 + 2),
+                            vy: -Math.sin(head.angle) * (Math.random() * 4 + 2),
+                            size: Math.random() * 8 + 4,
+                            life: 0.7,
+                            decay: 0.03,
+                            type: 'dash'
+                        });
+                    }
+                }
+
+                // Vérifier la capture des proies par la gueule du dragon
+                for (let i = preys.length - 1; i >= 0; i--) {
+                    const p = preys[i];
+                    const d = Math.hypot(p.x - head.x, p.y - head.y);
+                    if (d < 34) {
+                        this.consumePrey(i);
+                    }
+                }
+            }
+
+            /**
+             * Génère le souffle élémentaire selon l'élément actif (Feu, Givre, Foudre, Venin, Plasma)
+             */
+            emitBreath(intensity = 1.0) {
+                const head = this.segments[0];
+                const mouthX = head.x + Math.cos(head.angle) * 28;
+                const mouthY = head.y + Math.sin(head.angle) * 28;
+
+                // Cas spécial : Éclairs ramifiés pour le Dragon des Tempêtes
+                if (currentElement.id === 'storm' && Math.random() < 0.65) {
+                    const reach = 260 + Math.random() * 140;
+                    const endX = mouthX + Math.cos(head.angle + (Math.random() - 0.5) * 0.35) * reach;
+                    const endY = mouthY + Math.sin(head.angle + (Math.random() - 0.5) * 0.35) * reach;
+                    lightningBolts.push({
+                        x1: mouthX,
+                        y1: mouthY,
+                        x2: endX,
+                        y2: endY,
+                        life: 1.0
+                    });
+                }
+
+                const count = Math.ceil(7 * intensity);
+                for (let i = 0; i < count; i++) {
+                    const spread = (Math.random() - 0.5) * (currentElement.id === 'frost' ? 0.55 : 0.36);
+                    const angle = head.angle + spread;
+                    const speed = (Math.random() * 9 + 8) + this.currentSpeed * 0.4;
+
+                    breathParticles.push({
+                        x: mouthX,
+                        y: mouthY,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        size: Math.random() * 11 + 5,
+                        life: 1.0,
+                        decay: Math.random() * 0.022 + 0.018,
+                        type: currentElement.id,
+                        rotation: Math.random() * Math.PI * 2
+                    });
+                }
+            }
+
+            consumePrey(index) {
+                const p = preys[index];
+                preys.splice(index, 1);
+                state.score++;
+                scoreVal.textContent = state.score;
+                scoreValMobile.textContent = state.score;
+
+                // Explosion d'énergie absorbée
+                shockwaves.push({
+                    x: p.x,
+                    y: p.y,
+                    radius: 8,
+                    maxRadius: 95,
+                    alpha: 0.9,
+                    lineWidth: 3
+                });
+                for (let k = 0; k < 16; k++) {
+                    const a = (Math.PI * 2 * k) / 16;
+                    breathParticles.push({
+                        x: p.x,
+                        y: p.y,
+                        vx: Math.cos(a) * (Math.random() * 5 + 2),
+                        vy: Math.sin(a) * (Math.random() * 5 + 2),
+                        size: Math.random() * 6 + 3,
+                        life: 0.9,
+                        decay: 0.03,
+                        type: currentElement.id
+                    });
+                }
+            }
+
+            /**
+             * Rendu complet du dragon avec ombre portée dynamique
+             */
+            draw(ctx) {
+                // 1. Ombre portée projetée sur le décor en arrière-plan (donne un fort relief 3D)
+                this.drawDropShadow(ctx);
+
+                // 2. Ailes membraneuses articulées
+                this.drawWings(ctx);
+
+                // 3. Quatre membres musclés et griffus
+                this.drawLimbs(ctx, 10, 26); // Pattes antérieures
+                this.drawLimbs(ctx, 23, 30); // Pattes postérieures
+
+                // 4. Corps segmenté avec écailles superposées et crête dorsale (de la queue vers le cou)
+                for (let i = this.numSegments - 1; i >= 1; i--) {
+                    this.drawBodySegment(ctx, i);
+                }
+
+                // 5. Dard caudal / empennage de queue
+                this.drawTailFin(ctx);
+
+                // 6. Tête sculptée ultra-détaillée
+                this.drawHead(ctx);
+            }
+
+            drawDropShadow(ctx) {
+                ctx.save();
+                ctx.translate(28, 48); // Décalage de l'ombre selon la lumière zénithale
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+                ctx.filter = 'blur(10px)';
+
+                ctx.beginPath();
+                for (let i = 0; i < this.numSegments; i += 2) {
+                    const s = this.segments[i];
+                    ctx.moveTo(s.x, s.y);
+                    ctx.arc(s.x, s.y, s.radius * 1.1, 0, Math.PI * 2);
+                }
+                ctx.fill();
+                ctx.restore();
+            }
+
+            drawWings(ctx) {
+                const shoulder = this.segments[9];
+                const flap = Math.sin(this.wingPhase);
+                const wristLag = Math.cos(this.wingPhase - 0.65);
+
+                [-1, 1].forEach(side => {
+                    // Simulation de perspective liée au roulis (banking) du dragon
+                    const perspectiveScale = 1 - side * this.rollAngle * 0.32;
+
+                    ctx.save();
+                    ctx.translate(shoulder.x, shoulder.y);
+                    ctx.rotate(shoulder.angle);
+                    ctx.scale(1, Math.max(0.45, perspectiveScale));
+
+                    const span = (155 + flap * 32) * (this.dashTimer > 0 ? 0.65 : 1);
+                    const sweep = -42 + flap * 34 - (this.dashTimer > 0 ? 35 : 0);
+
+                    // Articulations anatomiques : Coude (Radius) -> Poignet (Carpe) -> Phalanges
+                    const elbowX = 14 - flap * 8;
+                    const elbowY = side * (52 + flap * 12);
+
+                    const wristX = 24 + flap * 10;
+                    const wristY = side * (95 + flap * 18);
+
+                    const tipX = sweep - 15;
+                    const tipY = side * span;
+
+                    // Doigts / phalanges soutenant la membrane
+                    const digit1X = sweep - 48 + wristLag * 18;
+                    const digit1Y = side * (span * 0.82);
+
+                    const digit2X = sweep - 72 + wristLag * 14;
+                    const digit2Y = side * (span * 0.56);
+
+                    const digit3X = -82;
+                    const digit3Y = side * (span * 0.26);
+
+                    const bodyAnchorX = -78;
+                    const bodyAnchorY = side * 11;
+
+                    // Membrane translucide à double dégradé
+                    ctx.beginPath();
+                    ctx.moveTo(10, side * 9);
+                    ctx.quadraticCurveTo(elbowX + 8, elbowY * 0.55, elbowX, elbowY);
+                    ctx.lineTo(wristX, wristY);
+                    ctx.quadraticCurveTo((wristX + tipX) * 0.5, (wristY + tipY) * 0.52, tipX, tipY);
+                    // Festons réalistes entre les phalanges de l'aile
+                    ctx.quadraticCurveTo((tipX + digit1X) * 0.5 + 14, (tipY + digit1Y) * 0.5, digit1X, digit1Y);
+                    ctx.quadraticCurveTo((digit1X + digit2X) * 0.5 + 14, (digit1Y + digit2Y) * 0.5, digit2X, digit2Y);
+                    ctx.quadraticCurveTo((digit2X + digit3X) * 0.5 + 12, (digit2Y + digit3Y) * 0.5, digit3X, digit3Y);
+                    ctx.quadraticCurveTo((digit3X + bodyAnchorX) * 0.5 + 8, (digit3Y + bodyAnchorY) * 0.5, bodyAnchorX, bodyAnchorY);
+                    ctx.closePath();
+
+                    const memGrad = ctx.createRadialGradient(10, side * 20, 12, 0, side * 70, span);
+                    memGrad.addColorStop(0, currentElement.scaleMid);
+                    memGrad.addColorStop(0.45, currentElement.wingMembrane);
+                    memGrad.addColorStop(0.85, currentElement.wingInner);
+                    memGrad.addColorStop(1, 'rgba(10, 15, 30, 0.15)');
+
+                    ctx.fillStyle = memGrad;
+                    ctx.fill();
+
+                    // Bordure lumineuse de la membrane
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+
+                    // Squelette de l'aile (Os principaux)
+                    ctx.strokeStyle = currentElement.scaleDark;
+                    ctx.lineWidth = 5;
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(8, side * 8);
+                    ctx.lineTo(elbowX, elbowY);
+                    ctx.lineTo(wristX, wristY);
+                    ctx.stroke();
+
+                    // Reflet supérieur sur l'os principal
+                    ctx.strokeStyle = currentElement.wingBone;
+                    ctx.lineWidth = 2.2;
+                    ctx.beginPath();
+                    ctx.moveTo(8, side * 8);
+                    ctx.lineTo(elbowX, elbowY);
+                    ctx.lineTo(wristX, wristY);
+                    ctx.lineTo(tipX, tipY);
+                    ctx.stroke();
+
+                    // Phalanges rayonnantes depuis le poignet
+                    ctx.lineWidth = 1.6;
+                    ctx.beginPath();
+                    ctx.moveTo(wristX, wristY);
+                    ctx.lineTo(digit1X, digit1Y);
+                    ctx.moveTo(wristX, wristY);
+                    ctx.lineTo(digit2X, digit2Y);
+                    ctx.moveTo(elbowX, elbowY);
+                    ctx.lineTo(digit3X, digit3Y);
+                    ctx.stroke();
+
+                    // Griffe alaire acérée au poignet
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.beginPath();
+                    ctx.moveTo(wristX, wristY);
+                    ctx.lineTo(wristX + 11, wristY + side * 4);
+                    ctx.lineTo(wristX + 3, wristY + side * 9);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.restore();
+                });
+            }
+
+            drawLimbs(ctx, segIndex, scale) {
+                const seg = this.segments[segIndex];
+                if (!seg) return;
+
+                const inertia = Math.sin(this.time * 4 - segIndex * 0.25) * 0.14;
+
+                [-1, 1].forEach(side => {
+                    ctx.save();
+                    ctx.translate(seg.x, seg.y);
+                    ctx.rotate(seg.angle + side * (0.58 + inertia));
+
+                    // Cuisse musclée
+                    ctx.strokeStyle = currentElement.scaleDark;
+                    ctx.lineWidth = 7;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(-scale * 0.55, side * scale * 0.55);
+                    ctx.stroke();
+
+                    // Avant-jambe
+                    ctx.strokeStyle = currentElement.scaleMid;
+                    ctx.lineWidth = 4.5;
+                    ctx.beginPath();
+                    ctx.moveTo(-scale * 0.55, side * scale * 0.55);
+                    ctx.lineTo(-scale * 1.25, side * scale * 0.38);
+                    ctx.stroke();
+
+                    // 3 Serres recourbées
+                    ctx.strokeStyle = '#e2e8f0';
+                    ctx.lineWidth = 1.6;
+                    for (let c = -1; c <= 1; c++) {
+                        ctx.beginPath();
+                        ctx.moveTo(-scale * 1.25, side * scale * 0.38);
+                        ctx.quadraticCurveTo(
+                            -scale * 1.45,
+                            side * scale * 0.38 + c * 4,
+                            -scale * 1.55,
+                            side * scale * 0.25 + c * 4
+                        );
+                        ctx.stroke();
+                    }
+
+                    ctx.restore();
+                });
+            }
+
+            drawBodySegment(ctx, index) {
+                const seg = this.segments[index];
+                const r = seg.radius;
+
+                ctx.save();
+                ctx.translate(seg.x, seg.y);
+                ctx.rotate(seg.angle);
+
+                // Ombrage 3D cylindrique avec reflet spéculaire dorsal
+                const bodyGrad = ctx.createRadialGradient(r * 0.15, -r * 0.28, r * 0.08, 0, 0, r * 1.25);
+                bodyGrad.addColorStop(0, currentElement.scaleHighlight);
+                bodyGrad.addColorStop(0.35, currentElement.scaleLight);
+                bodyGrad.addColorStop(0.75, currentElement.scaleMid);
+                bodyGrad.addColorStop(1, currentElement.scaleDark);
+
+                ctx.fillStyle = bodyGrad;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, r * 1.25, r, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Texture d'écailles latérales superposées sur les segments larges
+                if (r > 7) {
+                    ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.arc(-r * 0.1, -r * 0.42, r * 0.42, -0.5, Math.PI * 0.65);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.arc(-r * 0.1, r * 0.42, r * 0.42, -Math.PI * 0.65, 0.5);
+                    ctx.stroke();
+                }
+
+                // Contour d'anneau segmentaire
+                ctx.strokeStyle = 'rgba(0, 0, 0, 0.4)';
+                ctx.lineWidth = 1.1;
+                ctx.stroke();
+
+                // Épines dorsales acérées le long de la colonne vertébrale
+                if (index % 2 === 1 && index < this.numSegments - 3) {
+                    const spineH = r * 0.85;
+                    ctx.fillStyle = currentElement.belly;
+                    ctx.beginPath();
+                    ctx.moveTo(r * 0.55, -1.8);
+                    ctx.lineTo(-r * 0.85 - spineH * 0.45, 0);
+                    ctx.lineTo(r * 0.55, 1.8);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            }
+
+            drawTailFin(ctx) {
+                const last = this.segments[this.numSegments - 1];
+                ctx.save();
+                ctx.translate(last.x, last.y);
+                ctx.rotate(last.angle);
+
+                const finGrad = ctx.createLinearGradient(5, 0, -36, 0);
+                finGrad.addColorStop(0, currentElement.scaleLight);
+                finGrad.addColorStop(1, currentElement.belly);
+
+                ctx.fillStyle = finGrad;
+                ctx.beginPath();
+                ctx.moveTo(6, 0);
+                ctx.quadraticCurveTo(-10, -11, -34, 0);
+                ctx.quadraticCurveTo(-10, 11, 6, 0);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = currentElement.scaleDark;
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
+
+                ctx.restore();
+            }
+
+            drawHead(ctx) {
+                const head = this.segments[0];
+                ctx.save();
+                ctx.translate(head.x, head.y);
+                ctx.rotate(head.angle);
+
+                // 1. Longues moustaches draconiques ondulantes
+                [-1, 1].forEach(side => {
+                    const wave1 = Math.sin(this.time * 6.5 + side) * 9;
+                    const wave2 = Math.cos(this.time * 5.2 - side) * 11;
+                    ctx.strokeStyle = currentElement.belly;
+                    ctx.lineWidth = 1.8;
+                    ctx.beginPath();
+                    ctx.moveTo(22, side * 6);
+                    ctx.bezierCurveTo(
+                        12, side * (24 + wave1),
+                        -14, side * (36 + wave2),
+                        -38, side * (26 - wave1)
+                    );
+                    ctx.stroke();
+                });
+
+                // 2. Multiples paires de cornes annelées recourbées
+                [-1, 1].forEach(side => {
+                    // Corne principale massive
+                    const hornGrad = ctx.createLinearGradient(-4, 0, -48, 0);
+                    hornGrad.addColorStop(0, '#475569');
+                    hornGrad.addColorStop(0.5, '#cbd5e1');
+                    hornGrad.addColorStop(1, '#f8fafc');
+
+                    ctx.fillStyle = hornGrad;
+                    ctx.beginPath();
+                    ctx.moveTo(-2, side * 9);
+                    ctx.quadraticCurveTo(-24, side * 24, -48, side * 14);
+                    ctx.quadraticCurveTo(-28, side * 13, -10, side * 5);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // Corne secondaire latérale
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.beginPath();
+                    ctx.moveTo(-6, side * 12);
+                    ctx.quadraticCurveTo(-20, side * 26, -32, side * 24);
+                    ctx.quadraticCurveTo(-18, side * 18, -10, side * 10);
+                    ctx.closePath();
+                    ctx.fill();
+                });
+
+                // 3. Mâchoire inférieure & cavité buccale incandescente (lorsque ouverte)
+                if (this.jawOpen > 0.04) {
+                    const openSpread = this.jawOpen * 8.5;
+                    // Mâchoire inférieure visible sur les flancs
+                    ctx.fillStyle = currentElement.scaleDark;
+                    ctx.beginPath();
+                    ctx.moveTo(26, 0);
+                    ctx.lineTo(8, -9 - openSpread);
+                    ctx.lineTo(-10, -11 - openSpread * 0.4);
+                    ctx.lineTo(-10, 11 + openSpread * 0.4);
+                    ctx.lineTo(8, 9 + openSpread);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // Lueur élémentaire au fond de la gorge
+                    ctx.fillStyle = currentElement.mid;
+                    ctx.shadowColor = currentElement.outer;
+                    ctx.shadowBlur = 15;
+                    ctx.beginPath();
+                    ctx.ellipse(14, 0, 13 * this.jawOpen, 6 + openSpread * 0.65, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+
+                    // Crocs acérés
+                    ctx.fillStyle = '#f8fafc';
+                    [-1, 1].forEach(side => {
+                        ctx.beginPath();
+                        ctx.moveTo(20, side * (5 + openSpread * 0.5));
+                        ctx.lineTo(23, side * (8 + openSpread * 0.8));
+                        ctx.lineTo(17, side * (6 + openSpread * 0.5));
+                        ctx.fill();
+                    });
+                }
+
+                // 4. Crâne supérieur sculpté avec arcades sourcilières
+                const skullGrad = ctx.createLinearGradient(-16, 0, 32, 0);
+                skullGrad.addColorStop(0, currentElement.scaleDark);
+                skullGrad.addColorStop(0.45, currentElement.scaleMid);
+                skullGrad.addColorStop(0.85, currentElement.scaleLight);
+                skullGrad.addColorStop(1, currentElement.scaleHighlight);
+
+                ctx.fillStyle = skullGrad;
+                ctx.beginPath();
+                ctx.moveTo(32, 0); // Pointe du museau
+                ctx.lineTo(22, -7);
+                ctx.lineTo(12, -10);
+                ctx.lineTo(-6, -15); // Arcade sourcilière / joue
+                ctx.lineTo(-17, -8);
+                ctx.lineTo(-13, 0);
+                ctx.lineTo(-17, 8);
+                ctx.lineTo(-6, 15);
+                ctx.lineTo(12, 10);
+                ctx.lineTo(22, 7);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = currentElement.wingBone;
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
+
+                // Crête nasale centrale
+                ctx.strokeStyle = currentElement.belly;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(26, 0);
+                ctx.lineTo(-12, 0);
+                ctx.stroke();
+
+                // 5. Narines fumantes
+                ctx.fillStyle = '#05070c';
+                ctx.beginPath();
+                ctx.ellipse(24, -3.5, 2.8, 1.2, 0.25, 0, Math.PI * 2);
+                ctx.ellipse(24, 3.5, 2.8, 1.2, -0.25, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 6. Yeux reptiliens perçants avec lueur
+                [-1, 1].forEach(side => {
+                    ctx.save();
+                    ctx.shadowColor = currentElement.eye;
+                    ctx.shadowBlur = 12;
+                    ctx.fillStyle = currentElement.eye;
+
+                    ctx.beginPath();
+                    ctx.ellipse(6, side * 8, 5, 2.5, side * 0.28, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Pupille fendue verticale
+                    ctx.shadowBlur = 0;
+                    ctx.fillStyle = '#020617';
+                    ctx.beginPath();
+                    ctx.ellipse(6.8, side * 8, 3.2, 0.85, side * 0.28, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                });
+
+                ctx.restore();
+            }
+        }
+
+        const dragon = new LeviathanDragon();
+
+        /**
+         * Rendu de l'environnement : ciel, étoiles, montagnes en parallaxe et éclairage du souffle
+         */
+        function drawEnvironment() {
+            // Ciel dégradé
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+            skyGrad.addColorStop(0, currentElement.skyTop);
+            skyGrad.addColorStop(0.55, currentElement.skyMid);
+            skyGrad.addColorStop(1, currentElement.skyBottom);
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            // Éclairage atmosphérique dynamique autour du dragon lorsqu'il crache son souffle
+            const head = dragon.segments[0];
+            if (state.isBreathing || dragon.roarTimer > 0) {
+                const lightGrad = ctx.createRadialGradient(head.x, head.y, 10, head.x, head.y, 340);
+                lightGrad.addColorStop(0, currentElement.glow);
+                lightGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = lightGrad;
+                ctx.fillRect(0, 0, width, height);
+            }
+
+            // Étoiles scintillantes
+            for (const s of stars) {
+                s.phase += s.speed;
+                const a = s.alpha * (0.6 + 0.4 * Math.sin(s.phase));
+                ctx.fillStyle = `rgba(255, 255, 255, ${a})`;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Parallaxe subtile liée à la position du dragon
+            const parallaxX = (head.x - width * 0.5) * -0.025;
+
+            // Chaîne de montagnes lointaine
+            if (mountainFarPoints.length > 0) {
+                ctx.fillStyle = currentElement.mountainFar;
+                ctx.beginPath();
+                ctx.moveTo(-50, height);
+                for (const pt of mountainFarPoints) {
+                    ctx.lineTo(pt.x + parallaxX * 0.5, pt.y);
+                }
+                ctx.lineTo(width + 50, height);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // Chaîne de montagnes proche
+            if (mountainNearPoints.length > 0) {
+                ctx.fillStyle = currentElement.mountainNear;
+                ctx.beginPath();
+                ctx.moveTo(-50, height);
+                for (const pt of mountainNearPoints) {
+                    ctx.lineTo(pt.x + parallaxX, pt.y);
+                }
+                ctx.lineTo(width + 50, height);
+                ctx.closePath();
+                ctx.fill();
+            }
+        }
+
+        function updateAndDrawAmbient() {
+            for (let i = 0; i < ambientParticles.length; i++) {
+                const p = ambientParticles[i];
+                p.phase += 0.025;
+                p.x += p.vx + Math.sin(p.phase) * 0.35;
+                p.y += p.vy;
+
+                if (p.y < -15) {
+                    ambientParticles[i] = spawnAmbientParticle(false);
+                }
+
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = currentElement.mid;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        /**
+         * Mise à jour et rendu des proies célestes (Lanternes flottantes)
+         */
+        function updateAndDrawPreys(dt) {
+            for (let i = preys.length - 1; i >= 0; i--) {
+                const p = preys[i];
+                p.phase += dt * 3.5;
+                p.x += p.vx + Math.cos(p.phase) * 0.6;
+                p.y += p.vy + Math.sin(p.phase * 1.3) * 0.6;
+                p.vx *= 0.96;
+                p.vy *= 0.96;
+
+                // Rebonds doux sur les bords
+                if (p.x < 50) p.vx += 0.3;
+                if (p.x > width - 50) p.vx -= 0.3;
+                if (p.y < 70) p.vy += 0.3;
+                if (p.y > height - 90) p.vy -= 0.3;
+
+                // Rendu de la lanterne d'énergie
+                ctx.save();
+                const glow = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, 28);
+                glow.addColorStop(0, '#ffffff');
+                glow.addColorStop(0.4, currentElement.mid);
+                glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 28, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Noyau cristallin
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 5 + Math.sin(p.phase * 2) * 1.2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        /**
+         * Mise à jour et rendu du souffle élémentaire, des éclairs et des ondes de choc
+         */
+        function updateAndDrawEffects() {
+            // 1. Ondes de choc (Rugissement / Dash)
+            for (let i = shockwaves.length - 1; i >= 0; i--) {
+                const sw = shockwaves[i];
+                sw.radius += (sw.maxRadius - sw.radius) * 0.14 + 4;
+                sw.alpha -= 0.028;
+
+                if (sw.alpha <= 0) {
+                    shockwaves.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                ctx.strokeStyle = currentElement.mid;
+                ctx.globalAlpha = Math.max(0, sw.alpha);
+                ctx.lineWidth = sw.lineWidth;
+                ctx.beginPath();
+                ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 2. Éclairs ramifiés (Dragon des Tempêtes)
+            for (let i = lightningBolts.length - 1; i >= 0; i--) {
+                const b = lightningBolts[i];
+                b.life -= 0.12;
+                if (b.life <= 0) {
+                    lightningBolts.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.strokeStyle = '#fef08a';
+                ctx.shadowColor = '#818cf8';
+                ctx.shadowBlur = 15;
+                ctx.lineWidth = 2.5 * b.life;
+
+                ctx.beginPath();
+                ctx.moveTo(b.x1, b.y1);
+                const steps = 8;
+                for (let s = 1; s < steps; s++) {
+                    const t = s / steps;
+                    const lx = b.x1 + (b.x2 - b.x1) * t + (Math.random() - 0.5) * 32;
+                    const ly = b.y1 + (b.y2 - b.y1) * t + (Math.random() - 0.5) * 32;
+                    ctx.lineTo(lx, ly);
+                }
+                ctx.lineTo(b.x2, b.y2);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 3. Particules du souffle élémentaire
+            for (let i = breathParticles.length - 1; i >= 0; i--) {
+                const p = breathParticles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vx *= 0.96;
+                p.vy *= 0.96;
+
+                // Gravité ou flottaison selon l'élément
+                if (p.type === 'frost') p.vy += 0.08; // Les cristaux retombent
+                else if (p.type === 'infernal') p.vy -= 0.07; // Les flammes montent
+
+                p.size += p.type === 'frost' ? 0.2 : 0.45;
+                p.life -= p.decay;
+
+                // Interaction avec les proies : le souffle les détruit à distance !
+                for (let j = preys.length - 1; j >= 0; j--) {
+                    const prey = preys[j];
+                    if (Math.hypot(p.x - prey.x, p.y - prey.y) < p.size + prey.radius) {
+                        dragon.consumePrey(j);
+                        break;
+                    }
+                }
+
+                if (p.life <= 0) {
+                    breathParticles.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.globalAlpha = Math.max(0, p.life);
+
+                if (p.type === 'frost') {
+                    // Cristaux de glace géométriques
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate(p.rotation + p.life * 3);
+                    ctx.fillStyle = p.life > 0.5 ? currentElement.core : currentElement.mid;
+                    ctx.beginPath();
+                    ctx.moveTo(0, -p.size);
+                    ctx.lineTo(p.size * 0.5, 0);
+                    ctx.lineTo(0, p.size);
+                    ctx.lineTo(-p.size * 0.5, 0);
+                    ctx.closePath();
+                    ctx.fill();
+                } else {
+                    // Halo volumétrique (Feu, Venin, Plasma, Tempête)
+                    const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size);
+                    if (p.life > 0.6) {
+                        grad.addColorStop(0, currentElement.core);
+                        grad.addColorStop(0.45, currentElement.mid);
+                        grad.addColorStop(1, 'rgba(0,0,0,0)');
+                    } else {
+                        grad.addColorStop(0, currentElement.mid);
+                        grad.addColorStop(0.55, currentElement.outer);
+                        grad.addColorStop(1, 'rgba(0,0,0,0)');
+                    }
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+        }
+
+        /**
+         * Curseur magique personnalisé
+         */
+        function drawCustomCursor() {
+            if (!state.pointerActive) return;
+
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            const pulse = 1 + Math.sin(performance.now() * 0.009) * 0.22;
+            const r = (state.isBreathing ? 16 : 10) * pulse;
+
+            const grad = ctx.createRadialGradient(state.targetX, state.targetY, 0, state.targetX, state.targetY, r * 2.2);
+            grad.addColorStop(0, '#ffffff');
+            grad.addColorStop(0.4, currentElement.mid);
+            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(state.targetX, state.targetY, r * 2.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Anneau externe fin
+            ctx.strokeStyle = currentElement.mid;
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(state.targetX, state.targetY, r * 1.4, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function updateStatus(text, highlight = false) {
+            statusBadge.innerHTML = `
+                <span class="w-1.5 h-1.5 rounded-full ${highlight ? 'bg-white animate-ping' : 'bg-amber-400 animate-pulse'}"></span>
+                ${text}
+            `;
+        }
+
+        /**
+         * Changement d'élément du dragon
+         */
+        function setElement(key) {
+            currentElement = ELEMENTS[key];
+            dragonTitle.textContent = currentElement.title;
+            dragonTitle.className = `font-epic text-xl sm:text-3xl font-extrabold tracking-wider text-transparent bg-clip-text bg-gradient-to-r ${currentElement.titleGradient} drop-shadow`;
+
+            document.querySelectorAll('.theme-btn').forEach(btn => {
+                if (btn.dataset.theme === key) {
+                    btn.classList.remove('opacity-70');
+                    btn.classList.add('ring-2', 'ring-white', 'scale-110');
+                } else {
+                    btn.classList.add('opacity-70');
+                    btn.classList.remove('ring-2', 'ring-white', 'scale-110');
+                }
+            });
+        }
+
+        // Événements Souris / Clavier / Tactile
+        window.addEventListener('mousemove', (e) => {
+            state.pointerActive = true;
+            state.targetX = e.clientX;
+            state.targetY = e.clientY;
+        });
+
+        window.addEventListener('mousedown', (e) => {
+            if (e.target.closest('button') || e.target.closest('#controlsPanel')) return;
+            state.pointerActive = true;
+
+            if (e.button === 0) {
+                state.isBreathing = true;
+                updateStatus(currentElement.breathName, true);
+            } else if (e.button === 2) {
+                spawnPrey(e.clientX, e.clientY);
+                updateStatus('Proie céleste invoquée');
+            }
+        });
+
+        window.addEventListener('mouseup', (e) => {
+            if (e.button === 0) {
+                state.isBreathing = false;
+                updateStatus(state.autoHunt ? 'Chasse autonome' : 'Vol majestueux');
+            }
+        });
+
+        window.addEventListener('dblclick', (e) => {
+            if (e.target.closest('button') || e.target.closest('#controlsPanel')) return;
+            dragon.triggerDash();
+        });
+
+        window.addEventListener('contextmenu', (e) => {
+            e.preventDefault(); // Empêche le menu contextuel sur le canvas pour invoquer des proies au clic droit
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                dragon.triggerDash();
+            } else if (e.key === 'r' || e.key === 'R') {
+                dragon.triggerRoar();
+            } else if (e.key === 'p' || e.key === 'P') {
+                for (let k = 0; k < 3; k++) spawnPrey();
+            }
+        });
+
+        // Support tactile complet
+        window.addEventListener('touchstart', (e) => {
+            if (e.target.closest('button') || e.target.closest('#controlsPanel')) return;
+            if (e.touches.length > 0) {
+                state.pointerActive = true;
+                state.isBreathing = true;
+                state.targetX = e.touches[0].clientX;
+                state.targetY = e.touches[0].clientY;
+                updateStatus(currentElement.breathName, true);
+            }
+        }, { passive: true });
+
+        window.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 0) {
+                state.pointerActive = true;
+                state.targetX = e.touches[0].clientX;
+                state.targetY = e.touches[0].clientY;
+            }
+        }, { passive: true });
+
+        window.addEventListener('touchend', () => {
+            state.isBreathing = false;
+            updateStatus(state.autoHunt ? 'Chasse autonome' : 'Vol majestueux');
+        });
+
+        // Liaison des boutons HUD
+        document.querySelectorAll('.theme-btn').forEach(btn => {
+            btn.addEventListener('click', () => setElement(btn.dataset.theme));
+        });
+
+        document.getElementById('btnRoar').addEventListener('click', () => dragon.triggerRoar());
+        document.getElementById('btnDash').addEventListener('click', () => dragon.triggerDash());
+        document.getElementById('btnSpawnPrey').addEventListener('click', () => {
+            for (let i = 0; i < 4; i++) spawnPrey();
+            updateStatus('Lanternes célestes libérées');
+        });
+
+        btnAutoHunt.addEventListener('click', () => {
+            state.autoHunt = !state.autoHunt;
+            if (state.autoHunt) {
+                autoHuntDot.classList.replace('bg-slate-500', 'bg-emerald-400');
+                btnAutoHunt.classList.add('ring-1', 'ring-emerald-400/60', 'text-white');
+                if (preys.length === 0) {
+                    for (let i = 0; i < 4; i++) spawnPrey();
+                }
+                updateStatus('Chasse autonome active', true);
+            } else {
+                autoHuntDot.classList.replace('bg-emerald-400', 'bg-slate-500');
+                btnAutoHunt.classList.remove('ring-1', 'ring-emerald-400/60', 'text-white');
+                updateStatus('Vol majestueux');
+            }
+        });
+
+        toggleHudBtn.addEventListener('click', () => {
+            state.hudVisible = !state.hudVisible;
+            controlsPanel.classList.toggle('hidden', !state.hudVisible);
+        });
+
+        window.addEventListener('resize', resize);
+
+        // Boucle principale d'animation
+        let lastFrameTime = performance.now();
+
+        function animate(now) {
+            const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
+            lastFrameTime = now;
+
+            ctx.save();
+
+            // Tremblement de caméra lors d'un rugissement
+            if (state.shakeTime > 0) {
+                state.shakeTime -= dt;
+                const sx = (Math.random() - 0.5) * state.shakeIntensity * (state.shakeTime * 2);
+                const sy = (Math.random() - 0.5) * state.shakeIntensity * (state.shakeTime * 2);
+                ctx.translate(sx, sy);
+            }
+
+            // 1. Décor atmosphérique, montagnes en parallaxe et éclairage dynamique
+            drawEnvironment();
+
+            // 2. Particules d'ambiance flottantes
+            updateAndDrawAmbient();
+
+            // 3. Proies célestes (lanternes d'énergie)
+            updateAndDrawPreys(dt);
+
+            // 4. Mise à jour et rendu anatomique complet du dragon
+            dragon.update(dt);
+            dragon.draw(ctx);
+
+            // 5. Souffle élémentaire, éclairs et ondes de choc
+            updateAndDrawEffects();
+
+            // 6. Curseur lumineux
+            drawCustomCursor();
+
+            ctx.restore();
+
+            requestAnimationFrame(animate);
+        }
+
+        // Lancement au chargement
+        window.onload = function () {
+            resize();
+            initAmbientParticles();
+            // Quelques proies initiales pour inviter à l'interaction
+            for (let i = 0; i < 3; i++) spawnPrey();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
